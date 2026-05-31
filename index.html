@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Farmacología</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0a0a0f;
+  --surface: #12121a;
+  --surface2: #1a1a26;
+  --border: rgba(255,255,255,0.08);
+  --border2: rgba(255,255,255,0.15);
+  --text: #f0f0f8;
+  --muted: #7a7a9a;
+  --accent: #6c63ff;
+  --accent2: #a78bfa;
+  --success: #22c55e;
+  --danger: #ef4444;
+  --success-bg: rgba(34,197,94,0.1);
+  --danger-bg: rgba(239,68,68,0.1);
+  --success-border: rgba(34,197,94,0.3);
+  --danger-border: rgba(239,68,68,0.3);
+}
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.container {
+  width: 100%;
+  max-width: 680px;
+}
+
+/* NOISE TEXTURE */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+}
+
+.container { position: relative; z-index: 1; }
+
+/* MENU */
+.menu { animation: fadeUp 0.4s ease; }
+.menu-header { margin-bottom: 2.5rem; }
+.menu-eyebrow {
+  font-family: 'Syne', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent2);
+  margin-bottom: 0.75rem;
+}
+.menu-title {
+  font-family: 'Syne', sans-serif;
+  font-size: clamp(28px, 5vw, 42px);
+  font-weight: 800;
+  line-height: 1.1;
+  background: linear-gradient(135deg, #f0f0f8 0%, var(--accent2) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 0.5rem;
+}
+.menu-sub { color: var(--muted); font-size: 15px; font-weight: 300; }
+
+.bloque-select-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; letter-spacing: 0.05em; }
+.bloque-select {
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  margin-bottom: 1.5rem;
+  cursor: pointer;
+  outline: none;
+}
+.bloque-select:focus { border-color: var(--accent); }
+
+.menu-cards { display: flex; flex-direction: column; gap: 10px; }
+
+.menu-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+}
+.menu-card:hover {
+  border-color: var(--accent);
+  background: var(--surface2);
+  transform: translateY(-1px);
+}
+.menu-card-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+.menu-card-icon.purple { background: rgba(108,99,255,0.15); }
+.menu-card-icon.violet { background: rgba(167,139,250,0.15); }
+.menu-card-icon.red { background: rgba(239,68,68,0.15); }
+.menu-card-body h3 { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 600; margin-bottom: 3px; }
+.menu-card-body p { font-size: 13px; color: var(--muted); }
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 2rem;
+}
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  text-align: center;
+}
+.stat-num { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 700; }
+.stat-label { font-size: 11px; color: var(--muted); margin-top: 3px; letter-spacing: 0.05em; }
+
+/* EXAMEN */
+.exam { animation: fadeUp 0.3s ease; }
+
+.exam-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.exam-badges { display: flex; gap: 6px; align-items: center; }
+.badge {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-weight: 500;
+  font-family: 'Syne', sans-serif;
+}
+.badge-ok { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
+.badge-err { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
+.badge-idx { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+
+.progress-track {
+  width: 100%;
+  height: 3px;
+  background: var(--surface2);
+  border-radius: 2px;
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 2px;
+  transition: width 0.4s cubic-bezier(0.4,0,0.2,1);
+}
+
+.bloque-tag {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent2);
+  margin-bottom: 10px;
+  font-family: 'Syne', sans-serif;
+}
+
+.pregunta {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--text);
+  margin-bottom: 1.5rem;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.opciones { display: flex; flex-direction: column; gap: 8px; margin-bottom: 1.25rem; }
+
+.opcion {
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface);
+  text-align: left;
+  transition: all 0.15s;
+  font-family: 'DM Sans', sans-serif;
+  line-height: 1.5;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.opcion-letra {
+  font-family: 'Syne', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 18px;
+  padding-top: 1px;
+  flex-shrink: 0;
+}
+.opcion:hover:not(.disabled) {
+  border-color: var(--accent);
+  background: var(--surface2);
+}
+.opcion.correcta {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+.opcion.correcta .opcion-letra { color: var(--success); }
+.opcion.incorrecta {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+.opcion.incorrecta .opcion-letra { color: var(--danger); }
+.opcion.disabled { cursor: default; }
+
+.feedback {
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+.feedback-ok {
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  color: var(--success);
+}
+.feedback-err {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
+}
+.explicacion {
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 1.25rem;
+  gap: 8px;
+}
+.btn {
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: 1px solid var(--border2);
+  background: transparent;
+  color: var(--muted);
+}
+.btn:hover { background: var(--surface2); color: var(--text); }
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+
+/* RESULTADO */
+.resultado { text-align: center; padding: 2rem 0; animation: fadeUp 0.4s ease; }
+.resultado-emoji { font-size: 56px; margin-bottom: 1rem; }
+.resultado-pct {
+  font-family: 'Syne', sans-serif;
+  font-size: 64px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #f0f0f8, var(--accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1;
+  margin-bottom: 0.25rem;
+}
+.resultado-label { color: var(--muted); font-size: 14px; margin-bottom: 2rem; }
+.resultado-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div id="app"></div>
+</div>
+
+<script>
+const PREGUNTAS = [
+  {b:"Bloque 1: Principios generales",t:"Sustancia química de estructura conocida utilizada en tratamiento, curación, prevención o diagnóstico de una enfermedad se denomina:",ops:["Fármaco","Medicamento","Especialidad farmacéutica","Ninguna de las anteriores es correcta"],c:0},
+  {b:"Bloque 1: Principios generales",t:"El nombre asignado al fármaco a nivel internacional, independientemente de la compañía que lo comercialice, se denomina:",ops:["Nombre comercial","Nombre genérico","Nombre oficial","Ninguna es cierta"],c:1},
+  {b:"Bloque 1: Principios generales",t:"La disciplina que estudia los procesos de liberación, absorción, distribución, metabolismo y eliminación de los fármacos se denomina:",ops:["Farmacodinamia","Farmacognosia","Farmacocinética","Cronofarmacología"],c:2},
+  {b:"Bloque 1: Principios generales",t:"¿Qué parte de la farmacología estudia lo que el fármaco le hace al organismo (efectos bioquímicos, fisiológicos y mecanismo de acción)?",ops:["La farmacodinamia","La farmacogenética","La farmacognosia","La farmacocinética"],c:0},
+  {b:"Bloque 1: Principios generales",t:"La disciplina que estudia el mecanismo de acción de los fármacos y tiene como objetivo último conocer la interacción del fármaco a nivel molecular se denomina:",ops:["Farmacocinética","Farmacometría","Farmacodinamia","Farmacogenética"],c:2},
+  {b:"Bloque 1: Absorción y distribución",t:"¿Cuál de las siguientes afirmaciones sobre ionización y membranas celulares es cierta? (2021/2018)",ops:["Los fármacos más ionizados atraviesan con más facilidad las membranas por difusión pasiva","Los ácidos débiles se ionizan más en pH ácido y atraviesan peor las membranas","Las bases débiles se ionizan menos en pH básico, son más liposolubles y atraviesan mejor las membranas","Todas las opciones anteriores son falsas"],c:2},
+  {b:"Bloque 1: Absorción y distribución",t:"¿Cuál de las siguientes afirmaciones sobre ionización es cierta? (2020)",ops:["Los fármacos más ionizados atraviesan mejor las membranas por difusión pasiva","Los ácidos débiles se ionizan menos en pH básico y atraviesan mejor las membranas","Los ácidos débiles se ionizan menos en pH ácido, son más liposolubles y atraviesan mejor las membranas","El grado de ionización no influye en la liposolubilidad"],c:2},
+  {b:"Bloque 1: Absorción y distribución",t:"¿Cuál de las siguientes afirmaciones sobre ionización es cierta? (2017)",ops:["Los fármacos menos ionizados atraviesan mejor las membranas por difusión pasiva","Los ácidos débiles se ionizan más en pH más alto","Las bases débiles se ionizan más en pH más bajo","Todas son correctas"],c:3},
+  {b:"Bloque 1: Absorción y distribución",t:"¿Cuál de las siguientes afirmaciones sobre ionización es FALSA? (2016)",ops:["La relación ionizado/no ionizado viene determinada por el pH del medio","Las sustancias menos ionizadas atraviesan más fácilmente las membranas por difusión pasiva","La velocidad de paso por difusión pasiva depende de la liposolubilidad y diferencia de concentración","Los ácidos débiles se ionizan más en compartimentos con pH relativamente bajo"],c:3,exp:"Los ácidos débiles se ionizan MÁS en pH relativamente ALTO (básico), no en ácido."},
+  {b:"Bloque 1: Absorción y distribución",t:"La proporción de fármaco administrado que alcanza la circulación sanguínea sistémica se denomina:",ops:["Aclaramiento","Biodisponibilidad","Bioequivalencia","Volumen de distribución aparente"],c:1},
+  {b:"Bloque 1: Absorción y distribución",t:"¿Cuál de los siguientes factores influyen en la absorción de un fármaco por vía oral? (2014)",ops:["Motilidad del aparato digestivo","Flujo esplácnico","Liposolubilidad","Todas son ciertas"],c:3},
+  {b:"Bloque 1: Absorción y distribución",t:"¿Cuál es FALSA respecto a la unión de fármacos a proteínas plasmáticas? (2020)",ops:["Es una unión reversible","No constituye una cifra estable para cada fármaco","Es una unión saturable","Solamente la fracción libre es farmacológicamente activa"],c:1,exp:"La unión a proteínas plasmáticas SÍ constituye una cifra estable para cada fármaco."},
+  {b:"Bloque 1: Absorción y distribución",t:"¿Cuál es FALSA respecto a la unión de fármacos a proteínas plasmáticas? (2017)",ops:["Constituye una cifra estable para cada fármaco","Solamente la fracción libre es la activa","Es una unión reversible","No es una unión saturable"],c:3,exp:"La unión fármaco-proteínas plasmáticas SÍ es saturable."},
+  {b:"Bloque 1: Absorción y distribución",t:"¿Cuál es cierta respecto a la unión de fármacos a proteínas plasmáticas? (2018/2014)",ops:["Constituye una cifra estable para cada fármaco","Es una unión reversible y saturable","Solamente el fármaco libre es activo, el único capaz de atravesar barreras y difundir a los tejidos","Todas son ciertas"],c:3},
+  {b:"Bloque 1: Absorción y distribución",t:"¿Cuál es cierta sobre vías de administración? (2016)",ops:["La vía sublingual evita el fenómeno de primer paso hepático","En la administración endovenosa hay proceso de absorción","La vía subcutánea e intramuscular tiene absorción más lenta que la oral","Todas son correctas"],c:0},
+  {b:"Bloque 1: Biotransformación y eliminación",t:"¿Cuál es una reacción de Fase 2 en el metabolismo de los fármacos?",ops:["Oxidación","Hidrólisis","Conjugación","Todas son ciertas"],c:2,exp:"Fase 1: oxidaciones, reducciones e hidrólisis. Fase 2: reacciones de conjugación."},
+  {b:"Bloque 1: Biotransformación y eliminación",t:"El proceso por el que un fármaco absorbido en el intestino llega por la circulación portal al hígado sufriendo un primer metabolismo se denomina:",ops:["Reacción metabólica de Fase I","Circulación enterohepática","Fenómeno de primer paso","Ninguna de las anteriores"],c:2},
+  {b:"Bloque 1: Biotransformación y eliminación",t:"¿Qué factores pueden influir en la eliminación de un fármaco por el riñón? (2016)",ops:["Variación en el flujo sanguíneo renal","Modificación del pH de la orina","Competición en los sistemas de secreción tubular","Todas las anteriores son correctas"],c:3},
+  {b:"Bloque 1: Biotransformación y eliminación",t:"El volumen de plasma (en mL) que queda depurado de un fármaco en la unidad de tiempo (minutos) es:",ops:["Biodisponibilidad","Aclaramiento","Volumen de distribución aparente","Todas son falsas"],c:1},
+  {b:"Bloque 1: Biotransformación y eliminación",t:"¿Qué es la vida media de un fármaco? (2017)",ops:["El tiempo que tarda en eliminarse el fármaco en el 50% de los sujetos","El tiempo que tarda en alcanzarse la Cmáx","La Tmáx","El tiempo que tarda la concentración plasmática en descender hasta la mitad de su valor original"],c:3},
+  {b:"Bloque 1: Farmacocinética",t:"¿Cuál es la concentración mínima eficaz de un fármaco? (2017)",ops:["Aquella por debajo de la cual suelen observarse efectos adversos","Aquella por encima de la cual suelen observarse efectos terapéuticos","Aquella por encima de la cual suelen observarse efectos tóxicos","Aquella por debajo de la cual suelen observarse efectos tóxicos"],c:1},
+  {b:"Bloque 1: Farmacocinética",t:"Para que dos formulaciones con un mismo principio activo se considere especialidad farmacéutica genérica debe demostrarse: (2021/2020)",ops:["Que son biosimilares","Que tienen la misma vida media","Que son bioequivalentes","Que tienen la misma duración de efecto"],c:2},
+  {b:"Bloque 1: Farmacocinética",t:"A un paciente se le administran 50 mg de un fármaco vía oral con biodisponibilidad del 90%. La dosis eficaz será: (2018)",ops:["50 mg","45 mg","40 mg","25 mg"],c:1,exp:"Dosis eficaz = 50 mg × 0,9 = 45 mg"},
+  {b:"Bloque 1: Farmacocinética",t:"Un fármaco se administra por infusión IV a 10 mg/min y la concentración en equilibrio estacionario es 2 mg/mL. ¿Cuál es el aclaramiento en mL/min? (2016)",ops:["200","20","10","5"],c:3,exp:"Cl = velocidad infusión / Cp = 10 / 2 = 5 mL/min"},
+  {b:"Bloque 1: Farmacocinética",t:"Semivida de un digitálico = 72 h. ¿Cuántos días deben transcurrir para alcanzar la concentración en equilibrio estacionario? (2017)",ops:["2 días","Entre 0 y 9 días","15 días","30 días"],c:2,exp:"Se alcanzan 5 semividas: 72h × 5 = 360h / 24 = 15 días."},
+  {b:"Bloque 1: Farmacocinética",t:"Fármaco A con vida media de 6 horas. ¿Cuántas horas tardará en alcanzar el equilibrio estacionario? (2016)",ops:["34","30","15","20"],c:1,exp:"5 semividas × 6h = 30 horas."},
+  {b:"Bloque 1: Farmacocinética",t:"Fármaco con vida media de 12 h administrado por infusión IV continua. ¿Cuánto tiempo para alcanzar equilibrio estacionario? (2014)",ops:["60 horas","48 horas","12 horas","24 horas"],c:0,exp:"5 semividas × 12h = 60 horas."},
+  {b:"Bloque 1: Farmacodinamia",t:"La capacidad de un receptor para discriminar entre una molécula de ligando y otra se denomina: (2021/2020)",ops:["Actividad intrínseca","Potencia del receptor","Especificidad","Afinidad"],c:2},
+  {b:"Bloque 1: Farmacodinamia",t:"Un fármaco antagonista competitivo: (2018)",ops:["Tiene afinidad por el receptor","Al unirse con el receptor no produce respuesta","Tiene actividad intrínseca de cero","Todas son correctas"],c:3},
+  {b:"Bloque 1: Farmacodinamia",t:"La inversa de la dosis eficaz cincuenta de un fármaco agonista define la: (2021/2017/2014)",ops:["Potencia","Afinidad","Actividad intrínseca","Índice terapéutico"],c:1},
+  {b:"Bloque 1: Farmacodinamia",t:"La relación entre la concentración que produce toxicidad y la que genera respuesta terapéutica se denomina: (2016)",ops:["Potencia","Índice terapéutico","Eficacia","Actividad intrínseca"],c:1},
+  {b:"Bloque 1: Reacciones adversas",t:"¿Cuál se considera una reacción adversa tipo B? (2016)",ops:["Reacción anafiláctica","Reacción teratogénica","Reacción idiosincrática","Interacción crónica con un órgano diana"],c:0},
+  {b:"Bloque 1: Reacciones adversas",t:"Paciente con artritis toma analgésicos crónicamente y desarrolla una nefropatía. ¿Qué tipo de reacción adversa es? (2018)",ops:["Tipo A","Tipo B","Tipo C","Tipo D"],c:2},
+  {b:"Bloque 1: Reacciones adversas",t:"Señala la respuesta INCORRECTA sobre reacciones adversas: (2014)",ops:["Las tipo A se relacionan con los efectos del fármaco","La mortalidad es elevada en las tipo B","El tratamiento de las tipo A es la supresión del medicamento","Las tipo A aparecen con mayor frecuencia"],c:2,exp:"El tratamiento de las RAMs tipo A no es solo suspender el medicamento; generalmente se ajusta la dosis."},
+  {b:"Bloque 1: Reacciones adversas",t:"Cuando aparece un evento adverso grave de un medicamento debemos notificarlo a: (2018)",ops:["El Centro de Farmacovigilancia","La Agencia Española de Medicamentos y Productos Sanitarios","Al laboratorio que comercializa el medicamento","No es necesario notificar"],c:0},
+  {b:"Bloque 1: Interacciones farmacológicas",t:"¿Cuál es el mecanismo de interacción que con mayor probabilidad puede provocar elevaciones de concentración y toxicidad? (2020)",ops:["Desplazamiento del fármaco de la unión a albúmina plasmática","Aceleración del vaciamiento gástrico por procinéticos","Fármacos que compiten por los mismos receptores","Fármacos inductores enzimáticos"],c:0},
+  {b:"Bloque 1: Interacciones farmacológicas",t:"Las interacciones farmacológicas pueden producirse por: (2021)",ops:["Modificaciones en el pH urinario","Desplazamiento de unión a proteínas plasmáticas","Modificación del pH gástrico","Todas son correctas"],c:3},
+  {b:"Bloque 1: Interacciones farmacológicas",t:"La depresión respiratoria por administración conjunta de varios depresores centrales es una interacción de tipo: (2017)",ops:["Farmacodinámica","Farmacéutica","Farmacocinética","Química"],c:0},
+  {b:"Bloque 2: Agonistas adrenérgicos",t:"¿Cuál es el efecto de los agonistas beta-1 adrenérgicos a nivel del corazón? (2021/2014)",ops:["Aumento de la automaticidad","Aumento de la fuerza de contracción","Aumento de la frecuencia cardíaca","Todas son ciertas"],c:3},
+  {b:"Bloque 2: Agonistas adrenérgicos",t:"La estimulación de los receptores beta-2 adrenérgicos produce: (2021/2014)",ops:["Relajación muscular","Midriasis","Broncodilatación","Todas son ciertas"],c:3},
+  {b:"Bloque 2: Agonistas adrenérgicos",t:"En el tratamiento de la crisis asmática aguda utilizaremos: (2020/2018/2017)",ops:["Metilxantinas","Antagonistas de receptores de cisleucotrienos","Corticosteroides inhalados","Agonistas adrenérgicos beta-2 inhalados"],c:3},
+  {b:"Bloque 2: Agonistas adrenérgicos",t:"¿Cuál de los efectos de los agonistas beta2-adrenérgicos usados en crisis asmáticas es cierto? (2019/2018)",ops:["Producen broncodilatación","Relajan la musculatura del útero grávido (previenen partos prematuros)","Producen vasodilatación","Todas son correctas"],c:3},
+  {b:"Bloque 2: Agonistas adrenérgicos",t:"¿Cuál de los siguientes efectos beta-adrenérgicos es FALSO? (2020)",ops:["Los agonistas beta-2 producen vasodilatación","Los agonistas beta-2 producen broncoconstricción","Los agonistas beta-2 producen relajación del útero grávido","Los agonistas beta-1 producen aumento de inotropismo y cronotropismo"],c:1,exp:"Los agonistas beta-2 producen BRONCOdilatación, no broncoconstricción."},
+  {b:"Bloque 2: Agonistas adrenérgicos",t:"¿Cuál es agonista de los receptores alfa-1, alfa-2, beta-1 y beta-2 adrenérgicos? (2020/2016/2014)",ops:["Noradrenalina","Fenilefrina","Dobutamina","Adrenalina"],c:3},
+  {b:"Bloque 2: Agonistas adrenérgicos",t:"¿Cuál es un agonista selectivo de los receptores beta1-adrenérgicos? (2018)",ops:["Fenilefrina","Adrenalina","Dobutamina","Oximetazolina"],c:2},
+  {b:"Bloque 2: Agonistas adrenérgicos",t:"Ejemplo de agonista beta-2 adrenérgico: (2019/2012)",ops:["Fenilefrina","Salbutamol","Oximetazolina","Ninguna"],c:1},
+  {b:"Bloque 2: Antagonistas adrenérgicos",t:"¿Cuál NO es una indicación de los fármacos antagonistas alfa-1 adrenérgicos? (2020)",ops:["Evitar parto prematuro","Feocromocitoma","Hipertensión arterial","Hipertrofia benigna de próstata"],c:0,exp:"Evitar el parto prematuro corresponde a los agonistas beta-2, no a los antagonistas alfa-1."},
+  {b:"Bloque 2: Antagonistas adrenérgicos",t:"¿Cuáles son indicaciones de los fármacos antagonistas alfa-1? (2018)",ops:["Hipertensión arterial","Hipertrofia benigna de próstata","Feocromocitoma","Todas las anteriores son correctas"],c:3},
+  {b:"Bloque 2: Antagonistas adrenérgicos",t:"Antagonista alfa-1-A adrenérgico uroselectivo: (2019/2016)",ops:["Tamsulosina","Alprenolol","Propanolol","b y c son correctas"],c:0},
+  {b:"Bloque 2: Antagonistas adrenérgicos",t:"¿Cuál de los efectos de los antagonistas beta-adrenérgicos a nivel del corazón es cierto? (2016)",ops:["Aumentan la fuerza de contracción","Disminuyen la frecuencia cardíaca","Aumentan la automaticidad","Las opciones a y c son ciertas"],c:1},
+  {b:"Bloque 2: Antagonistas adrenérgicos",t:"¿Cuál es un antagonista competitivo de los receptores beta1-adrenérgicos (cardioselectivo)? (2012)",ops:["Atropina","Doxazosina","Atenolol","Todas son ciertas"],c:2},
+  {b:"Bloque 2: Antagonistas adrenérgicos",t:"En el tratamiento de la HTA de una mujer embarazada en la primera etapa se utiliza de elección: (2021/2018)",ops:["Enalapril","Amlodipina","Carvedilol","Metildopa"],c:3},
+  {b:"Bloque 2: Agonistas y antagonistas colinérgicos",t:"La estimulación de receptores colinérgicos muscarínicos produce: (2021/2014/2012)",ops:["Broncoconstricción","Midriasis","Disminución de la síntesis de glucógeno","Todas son ciertas"],c:0},
+  {b:"Bloque 2: Agonistas y antagonistas colinérgicos",t:"¿Qué tipo de fármaco puede producir midriasis? (2018)",ops:["Antagonista colinérgico muscarínico","Antagonista alfa-1 adrenérgico","Agonista colinérgico nicotínico","Todas las respuestas son correctas"],c:0},
+  {b:"Bloque 2: Agonistas y antagonistas colinérgicos",t:"El bloqueo de receptores colinérgicos muscarínicos produce: (2016)",ops:["Miosis","Bradicardia","Broncoconstricción","Disminución de la movilidad gastrointestinal"],c:3},
+  {b:"Bloque 2: Agonistas y antagonistas colinérgicos",t:"¿Cuál es un antagonista colinérgico muscarínico? (2018/2017/2016/2014)",ops:["Terbutalina","Propranolol","Fenoxibenzamina","Atropina"],c:3},
+  {b:"Bloque 2: Bloqueantes musculares",t:"¿Cuál es un relajante de la musculatura estriada que actúa directamente en el músculo evitando la liberación de Ca2+ del retículo sarcoplásmico? (2014)",ops:["Dantroleno","D-tubocurarina","Succinilcolina","Todas son falsas"],c:0},
+  {b:"Bloque 2: Bloqueantes musculares",t:"¿Cuál es el mecanismo de acción de la toxina botulínica? (2017)",ops:["Se une a receptores NM produciendo despolarización más larga que la acetilcolina","Inactiva proteínas en la terminación nerviosa que unen vesículas de ACh a la membrana presináptica, inhibiendo su liberación","Ejerce bloqueo competitivo con la ACh en receptores Nm impidiendo la inactivación de canales iónicos","Ninguna es correcta"],c:1},
+  {b:"Bloque 2: Bloqueantes musculares",t:"La secuencia de inicio del bloqueo neuromuscular por bloqueantes no despolarizantes es: (2021/2014)",ops:["Se afecta antes la actividad de los músculos de la cara y cuello que la de las extremidades inferiores","Se afecta antes el diafragma que los músculos del cuello","Se afectan antes los músculos intercostales que los de las extremidades","Todas son falsas"],c:0},
+  {b:"Bloque 2: Bloqueantes musculares",t:"¿Qué fármacos se utilizan para revertir el efecto de los bloqueantes neuromusculares no despolarizantes? (2021/2018/2016)",ops:["Dantroleno","Acetilcolina / Atropina","Inhibidores de la enzima acetilcolinesterasa","Bloqueantes neuromusculares despolarizantes"],c:2},
+  {b:"Bloque 2: Anestésicos locales",t:"¿Cuál es el mecanismo de acción principal de los anestésicos locales? (2020/2018)",ops:["Bloqueo de receptores 5-HT2A","Bloquean los canales de sodio voltaje-dependientes en fibras nerviosas","Bloqueo de receptores GABA(B)","Bloqueo competitivo de receptores colinérgicos nicotínicos NM"],c:1},
+  {b:"Bloque 2: Anestésicos locales",t:"¿Qué afirmación es cierta respecto a los anestésicos locales? (2018)",ops:["Las fibras nerviosas de menor diámetro se afectan antes que las más gruesas","La acción no depende del grado de ionización del fármaco","Se afectan antes las fibras mielínicas que las amielínicas","Todas las opciones anteriores son correctas"],c:0},
+  {b:"Bloque 2: Anestésicos locales",t:"En la secuencia de bloqueo por los anestésicos locales, ¿qué es lo último que se pierde? (2021/2017/2016/2014/2012)",ops:["La propiocepción","La sensación de presión","El alivio del dolor","La motricidad"],c:3,exp:"Secuencia: 1º dolor y Tª / 2º tacto y presión / 3º propiocepción / 4º motricidad. Lo último que se pierde es la motricidad."},
+  {b:"Bloque 3: Mediadores de la inflamación",t:"¿Cuál es verdadera respecto a la acción de la histamina? (2016)",ops:["Contrae el músculo liso vascular por receptores H2","Estimula la secreción gástrica por receptores H1","Produce broncodilatación por activación de receptores H1","Aumenta la frecuencia cardíaca por activación de receptores H2"],c:3},
+  {b:"Bloque 3: Mediadores de la inflamación",t:"El mecanismo de acción de los antihistamínicos H1 consiste en: (2014)",ops:["Inhibir la liberación de histamina","Inhibir el metabolismo de la histamina","Inhibir competitivamente los receptores H1 de la histamina","Bloquear la síntesis de la histamina"],c:2},
+  {b:"Bloque 3: Mediadores de la inflamación",t:"La cetirizina es un: (2018)",ops:["Antihistamínico","Antibiótico aminoglucósido","Analgésico opioide","AINE"],c:0},
+  {b:"Bloque 3: Mediadores de la inflamación",t:"¿Cuál es la principal diferencia entre un antihistamínico de primera y segunda generación? (2020)",ops:["Selectividad en los receptores H1","Capacidad de atravesar la barrera hematoencefálica","Eficacia en el tratamiento de las alergias","Potencia en el bloqueo de los receptores H1"],c:1,exp:"Los de 1ª generación atraviesan la BHE y producen sedación; los de 2ª/3ª no."},
+  {b:"Bloque 3: Mediadores de la inflamación",t:"Señale la respuesta FALSA en relación a los antihistamínicos H1: (2017)",ops:["Inhiben la liberación de histamina desde los mastocitos","Pueden tener efectos anticolinérgicos","Reducen la secreción ácida gástrica","Pueden utilizarse como antieméticos"],c:2,exp:"La reducción de secreción ácida gástrica es un efecto de los antihistamínicos H2, no H1."},
+  {b:"Bloque 3: Mediadores de la inflamación",t:"¿Cuál es la indicación del misoprostol? (2017)",ops:["Prevención de úlceras gástricas por AINES","Para interrupción del embarazo","Para mantener el conducto arterioso permeable","En urología para el tratamiento de la impotencia"],c:0},
+  {b:"Bloque 3: Mediadores de la inflamación",t:"¿Cuál es verdadera respecto a prostanoides y leucotrienos? (2016)",ops:["La PGI2 es agregante plaquetaria","La PGD2 inhibe la agregación plaquetaria","El LTA4 tiene potente acción broncoconstrictora","La PGE2 produce dolor por estimulación de terminaciones nerviosas"],c:1},
+  {b:"Bloque 3: Mediadores de la inflamación",t:"La bradicinina produce los siguientes efectos excepto: (2014/2012)",ops:["Estimulación de terminaciones nerviosas","Aumento de la permeabilidad vascular","Vasoconstricción","Contracción del músculo liso intestinal y uterino"],c:2,exp:"La bradicinina produce VASodilatación, no vasoconstricción."},
+  {b:"Bloque 3: AINE",t:"El mecanismo de acción de los AINE es: (2021/2017)",ops:["Inhibición de las síntesis que participan en estímulos nociceptivos","Activación de receptores mu en astas dorsales de la médula","Inhibición de la ciclooxigenasa","Bloqueo del canal de Na+ y la conducción del impulso nervioso"],c:2},
+  {b:"Bloque 3: AINE",t:"¿Cuál de las afirmaciones es correcta? (2017)",ops:["Una RAM frecuente de los opiáceos es la aparición de diarrea","La combinación de opiáceos menores y AINES solo está indicada en dolor muy intenso","En mayor o menor medida, todos los AINES poseen efecto antitérmico y analgésico","Ninguna es correcta"],c:2},
+  {b:"Bloque 3: AINE",t:"El paracetamol no tiene acción antiinflamatoria porque: (2020)",ops:["Su distribución no llega a focos de inflamación periféricos","Sufre un metabolismo de primer paso significativo","Es selectivo para una isoenzima de la COX descubierta recientemente (COX-3)","Las dosis antiinflamatorias son demasiado elevadas y tóxicas"],c:2},
+  {b:"Bloque 3: AINE",t:"Los coxib son: (2021/2020/2018)",ops:["Antihistamínicos de segunda generación","Inhibidores de los cisleucotrienos","Inhibidores selectivos de la COX-2","Fármacos del grupo de los FAME"],c:2},
+  {b:"Bloque 3: AINE",t:"¿Cuál es el AINE que inhibe de forma más selectiva la COX-2? (2017)",ops:["Etoricoxib","Ibuprofeno","Ácido acetilsalicílico","Ketorolaco"],c:0},
+  {b:"Bloque 3: AINE",t:"Paciente con hábitos enólicos ingresa por hepatotoxicidad por sobredosificación de paracetamol. El tratamiento es: (2018)",ops:["Naloxona","Flumazenilo","Vitamina K","N-acetilcisteína"],c:3},
+  {b:"Bloque 3: AINE",t:"Si un paciente tiene riesgo cardiovascular elevado, el AINE más adecuado sería: (2021/2018)",ops:["Diclofenaco","Celecoxib","Naproxeno","Metamizol"],c:2},
+  {b:"Bloque 3: AINE",t:"Debemos tener precaución con el uso conjunto de AINE más: (2021/2018)",ops:["IECA más diurético","Glucocorticoides","ISRS","Todas son correctas"],c:3},
+  {b:"Bloque 3: Fármacos antigotosos y antirreumáticos",t:"Los siguientes fármacos pertenecen al grupo de los FAME, excepto: (2016)",ops:["Zafirlukast","Metotrexato","Etanercept","Sulfasalacina"],c:0},
+  {b:"Bloque 3: Fármacos antigotosos y antirreumáticos",t:"Los inhibidores de las JAK pueden ser una alternativa para el tratamiento de: (2021/2017)",ops:["Insuficiencia cardíaca","Hiperlipidemias","Artritis reumatoide","Diabetes tipo 2"],c:2},
+  {b:"Bloque 3: Fármacos antigotosos y antirreumáticos",t:"Los inhibidores de la xantina oxidasa se pueden utilizar en el tratamiento de: (2021/2018)",ops:["Artritis psoriásica","Artritis reumatoide","Artritis gotosa","Asma bronquial"],c:2},
+  {b:"Bloque 3: Fármacos antigotosos y antirreumáticos",t:"El alopurinol se usa en el tratamiento de la gota por: (2016)",ops:["Incrementa la formación de ácido úrico","Disminuye la formación de ácido úrico","Incrementa la excreción de ácido úrico","Incrementa la degradación de ácido úrico"],c:1},
+  {b:"Bloque 3: Analgésicos opioides",t:"El mecanismo de acción de los analgésicos opioides se caracteriza por: (2016)",ops:["Apertura de los canales de calcio y potasio","Apertura de los canales de potasio y cierre de los canales de calcio","Cierre de los canales de potasio y apertura de los canales de calcio","Despolarización presináptica de las membranas neuronales"],c:1},
+  {b:"Bloque 3: Analgésicos opioides",t:"Para revertir los efectos de la anestesia inducida por opioides se utiliza: (2016/2014)",ops:["Naloxona","Flumazenilo","Metadona","Nalbufina"],c:0},
+  {b:"Bloque 3: Analgésicos opioides",t:"La morfina de liberación rápida proporciona alivio del dolor de hasta: (2021/2018)",ops:["24 horas","4 horas","12 horas","6 horas"],c:1},
+  {b:"Bloque 3: Analgésicos opioides",t:"¿Cuál de los siguientes opioides se administra en forma de parches transdérmicos? (2016)",ops:["Fentanilo","Codeína","Metadona","Oxicodona"],c:0},
+  {b:"Bloque 3: Analgésicos opioides",t:"Los efectos farmacológicos de la morfina incluyen todos los siguientes, EXCEPTO: (2021/2020/2018/2017)",ops:["Cambios en la conducta","Depresión respiratoria","Diarreas","Hipotensión ortostática"],c:2,exp:"La morfina produce ESTREÑimiento (aumento del tono intestinal), no diarrea."},
+  {b:"Bloque 3: Analgésicos opioides",t:"Es FALSO que los analgésicos opiáceos: (2021/2020/2018)",ops:["Tienen acción sobre el SNC","Se usan para tratar dolor de moderada a gran intensidad","Algunos son tan potentes que se usan para la anestesia local","No tienen techo terapéutico"],c:2,exp:"Los opioides se usan en anestesia GENERAL, no local."},
+  {b:"Bloque 3: Analgésicos opioides",t:"Si un paciente tiene pautada codeína para el dolor, ¿en qué escalón de la escalera de la OMS se encuentra? (2018/2017)",ops:["Primer escalón","Segundo escalón","Tercer escalón","Cuarto escalón"],c:1},
+  {b:"Bloque 4: Anestésicos generales",t:"¿Por cuál mecanismo de acción pueden actuar los anestésicos generales? (2017/2016/2014)",ops:["Activación de receptores GABAa","Activación de la subfamilia de canales de K+ con dos dominios de poro","Inhibición de receptores NMDA excitadores","Todas son correctas"],c:3},
+  {b:"Bloque 4: Anestésicos generales",t:"¿Cuál de los anestésicos generales inhalatorios puede producir con más facilidad isquemia coronaria? (2021/2020/2018/2017)",ops:["Óxido nitroso","Isoflurano","Desflurano","Enflurano"],c:1},
+  {b:"Bloque 4: Anestésicos generales",t:"¿Cuál de los anestésicos inhalatorios es más irritante para las vías respiratorias y puede inducir broncoespasmos con más facilidad? (2021/2016)",ops:["Enflurano","Isoflurano","Desflurano","Sevoflurano"],c:2},
+  {b:"Bloque 4: Ansiolíticos e hipnóticos",t:"¿Cuál es el mecanismo de acción principal de las benzodiazepinas? (2021/2020/2018/2017/2016)",ops:["Bloquean receptores NK1","Bloquean receptores 5-HT1A","Se unen a la interfase de las subunidades alfa y gamma del receptor GABAa","Bloquean receptores NMDA"],c:2},
+  {b:"Bloque 4: Ansiolíticos e hipnóticos",t:"¿Cuál es un antagonista de las benzodiazepinas? (2018/2017/2016)",ops:["Alprazolam","Flumazenilo","Propranolol","Fluoxetina"],c:1},
+  {b:"Bloque 4: Antipsicóticos",t:"¿Cuáles son los efectos secundarios de los antipsicóticos típicos o clásicos? (2021/2017)",ops:["Efectos extrapiramidales","Galactorrea","Sedación","Todas las anteriores son correctas"],c:3},
+  {b:"Bloque 4: Antipsicóticos",t:"¿Qué tipos de antipsicóticos actúan como antagonistas D2 del área mesolímbica y bloquean receptores 5-HT2A? (2021/2018)",ops:["Antipsicóticos típicos o de primera generación","Antipsicóticos atípicos de segunda generación","Antipsicóticos atípicos de tercera generación","Todas las anteriores"],c:1},
+  {b:"Bloque 4: Antipsicóticos",t:"¿En qué se diferencian los antipsicóticos de segunda generación respecto a los de primera? (2020)",ops:["Producen más enlentecimiento motor","Tienen más efectos extrapiramidales","Mejoran los síntomas negativos de la enfermedad","Producen con más frecuencia galactorrea"],c:2},
+  {b:"Bloque 4: Anticonvulsionantes y antiepilépticos",t:"¿Cuál puede utilizarse como fármaco anticonvulsionante? (2021/2017)",ops:["Carbamacepina","Valproato","Diazepam","Todas las anteriores son correctas"],c:3},
+  {b:"Bloque 4: Anticonvulsionantes y antiepilépticos",t:"¿Por cuál mecanismo pueden actuar los fármacos anticonvulsionantes? (2018)",ops:["Activación de canales Kv7.2","Potenciando la acción del GABA","Disminuyendo la liberación de glutamato","Todas las anteriores son correctas"],c:3},
+  {b:"Bloque 4: Anticonvulsionantes y antiepilépticos",t:"¿Cuál es un posible efecto secundario de la fenitoína? (2018)",ops:["Hirsutismo","Hiperplasia gingival","Anemia megaloblástica","Todas son correctas"],c:3},
+  {b:"Bloque 4: Antidepresivos y antimaníacos",t:"Los fármacos antidepresivos tricíclicos actúan: (2018)",ops:["Aumentando la actividad de la MAO tipo A","Inhibiendo selectivamente la recaptación de noradrenalina","Inhibiendo la recaptación de 5-HT y noradrenalina","Aumentando la recaptación de noradrenalina"],c:2},
+  {b:"Bloque 4: Antidepresivos y antimaníacos",t:"La fluoxetina es un fármaco antidepresivo: (2021/2020/2018/2017/2016)",ops:["Inhibidor selectivo de la recaptación de noradrenalina","Inhibidor no selectivo de noradrenalina y serotonina","Inhibidor selectivo de la recaptación de serotonina","Inhibidor de la MAO-A"],c:2},
+  {b:"Bloque 4: Trastornos neurodegenerativos",t:"¿Qué fármacos se utilizan en el tratamiento de la enfermedad de Alzheimer? (2021/2014)",ops:["Inhibidores reversibles de la acetilcolinesterasa","Bloqueante no competitivo de los receptores NMDA","a y b son ciertas","Ninguna es cierta"],c:2},
+  {b:"Bloque 4: Trastornos neurodegenerativos",t:"¿Cuál NO se utiliza en el tratamiento de la enfermedad de Parkinson? (2016)",ops:["L-DOPA","Inhibidores selectivos de la MAO-B","Potenciadores de la liberación de dopamina","Bloqueantes dopaminérgicos D2/D3"],c:3},
+  {b:"Bloque 4: Trastornos neurodegenerativos",t:"¿Cuáles se suelen utilizar en el tratamiento de la enfermedad de Parkinson? (2021/2014)",ops:["Inhibidores de la hiperactividad colinérgica central como el trihexifenidilo","Incrementadores de la función dopaminérgica central como la bromocriptina","Sustitutivos del neurotransmisor deficitario dopamina como la levodopa","Todas son ciertas"],c:3},
+  {b:"Bloque 5: Diuréticos",t:"Los diuréticos de máxima eficacia actúan en: (2018)",ops:["Tubo contorneado distal","Toda la nefrona","Tubo contorneado proximal","Rama ascendente del asa de Henle"],c:3},
+  {b:"Bloque 5: Diuréticos",t:"El transportador Na+/K+/2Cl- es inhibido por: (2016)",ops:["Furosemida","Hidroclorotiazida","Amilorida","Espironolactona"],c:0},
+  {b:"Bloque 5: Diuréticos",t:"¿Cuál NO es una indicación de las tiazidas? (2021/2020/2018/2017)",ops:["Hipertensión arterial","Insuficiencia renal","Nefrolitiasis debida a hipercalciuria","Diabetes insípida nefrogénica"],c:1,exp:"La insuficiencia renal se trata con diuréticos de asa, no con tiazidas."},
+  {b:"Bloque 5: Antihipertensivos",t:"Son acciones de los IECAs, EXCEPTO: (2020/2018)",ops:["Producen hipopotasemia","Disminuyen la presión arterial","Dilatan las arteriolas al impedir la formación de angiotensina II","Bloquean la acción de la enzima convertidora de angiotensina"],c:0,exp:"Los IECAs producen HIPERpotasemia, no hipopotasemia."},
+  {b:"Bloque 5: Antihipertensivos",t:"En el tratamiento de la HTA, ¿cuál de las combinaciones está contraindicada? (2021/2020/2017/2014)",ops:["IECAs + Antagonistas del calcio","IECAs + Tiazidas","IECAs + ARA-II","Tiazidas + Antagonistas del calcio"],c:2,exp:"IECAs + ARA-II produce deterioro de la función renal."},
+  {b:"Bloque 5: Antihipertensivos",t:"IECAs y ARA-II producen: (2016)",ops:["Tos seca","Hiperpotasemia","Bloquean los receptores de angiotensina I","Inhiben la formación de angiotensina II"],c:1},
+  {b:"Bloque 5: Antihipertensivos",t:"¿Cuál de las asociaciones fármaco-efecto indeseado es INCORRECTA? (2021/2018)",ops:["Hidroclorotiazida - hipopotasemia","Enalapril - hiperpotasemia","Nifedipino - edemas maleolares","Verapamilo - taquicardia"],c:3,exp:"El verapamilo produce vasodilatación, no taquicardia."},
+  {b:"Bloque 5: Antihipertensivos",t:"¿Cuál está contraindicado como tratamiento de la HTA durante el embarazo? (2017)",ops:["Captopril","Labetalol","Nifedipino","Metildopa"],c:0},
+  {b:"Bloque 5: Insuficiencia cardíaca",t:"Los medicamentos ARNi se utilizan en el tratamiento de: (2021/2018/2017)",ops:["Hipertensión arterial","Diabetes","Insuficiencia cardíaca","Cardiopatía isquémica"],c:2},
+  {b:"Bloque 5: Insuficiencia cardíaca",t:"Todos los pacientes con IC crónica deben recibir la combinación de: (2021/2020/2018)",ops:["Beta bloqueantes + digitálicos","IECA + betabloqueantes","Diurético + antagonistas de la aldosterona","Aspirina + betabloqueantes"],c:1},
+  {b:"Bloque 5: Insuficiencia cardíaca",t:"La digoxina: (2020/2017)",ops:["Disminuye la frecuencia cardíaca y aumenta la fuerza de contracción","Inhibe la actividad vagal","Disminuye la contractilidad cardíaca","Activa la bomba Na/K"],c:0},
+  {b:"Bloque 5: Insuficiencia cardíaca",t:"El efecto dromotrópico negativo de la digoxina significa: (2016)",ops:["Aumento de la contractilidad miocárdica","Aumento del tono parasimpático","Efecto natriurético","Retrasa la conducción del impulso cardíaco a través del NAV"],c:3},
+  {b:"Bloque 5: Insuficiencia cardíaca",t:"¿Cuál no ha demostrado disminuir la mortalidad en pacientes con IC? (2018)",ops:["Digoxina","Metoprolol","Enalapril","Espironolactona"],c:0},
+  {b:"Bloque 5: Antiarrítmicos",t:"¿Qué fármaco antiarrítmico puede producir hipotiroidismo? (2020/2018)",ops:["Amiodarona","Lidocaína","Verapamilo","Quinidina"],c:0},
+  {b:"Bloque 5: Antiarrítmicos",t:"La amiodarona ejerce su mecanismo de acción: (2016/2014)",ops:["Bloqueo de los canales de sodio","Enlentece la conducción a nivel del NAV","Reduce el automatismo del NSA","Prolonga la duración del potencial de acción"],c:3},
+  {b:"Bloque 5: Antianginosos",t:"¿Cuál es el mecanismo por el cual los nitratos incrementan las concentraciones de GMPc? (2020)",ops:["Bloqueo de receptores beta adrenérgicos","Liberación de óxido nítrico","Inhibición de la fosfodiesterasa","Bloqueo de los canales del calcio"],c:1},
+  {b:"Bloque 5: Antianginosos",t:"Paciente asmático, hipertenso e hipercolesterolémico con episodios de angina. ¿Qué fármaco excluiría del tratamiento inicial? (2021/2018)",ops:["Verapamilo","Propranolol","Aspirina","Nitratos"],c:1,exp:"Los beta-bloqueantes como el propranolol están contraindicados en asmáticos por producir broncoconstricción."},
+  {b:"Bloque 5: Antianginosos",t:"En la angina vasoespástica o angina de Prinzmetal, ¿cuál está especialmente indicado? (2018/2017)",ops:["Calcioantagonistas","Beta-bloqueantes","Nitratos","Inhibidores de la IECA"],c:0},
+  {b:"Bloque 5: Hipolipemiantes",t:"¿Qué fármaco inhibe la HMG coenzima A reductasa? (2017)",ops:["Atorvastatina","Gemfibrozilo","Ezetimiba","Colestipol"],c:0},
+  {b:"Bloque 5: Hipolipemiantes",t:"¿Qué fármacos se han asociado con miopatía y rabdomiólisis? (2014/2018)",ops:["Resinas de intercambio iónico","Estatinas","Sulfonilureas antidiabéticas","Fibratos"],c:1},
+  {b:"Bloque 5: Hipolipemiantes",t:"Los fármacos IPCSK9 se utilizan para el tratamiento de: (2021/2020/2018)",ops:["Insuficiencia cardíaca","Hipertensión arterial","Cardiopatía isquémica","Hiperlipidemias"],c:3},
+  {b:"Bloque 5: Hipolipemiantes",t:"El ezetimibe reduce los niveles de colesterol LDL por: (2016)",ops:["Inhibir la síntesis de colesterol","Inhibir la absorción de colesterol","Inhibir la absorción de ácidos biliares","Inhibir la HMG CoA reductasa"],c:1},
+  {b:"Bloque 6: Farmacología de la sangre",t:"¿Cuál produce como efecto adverso heces negras, cólicos abdominales y estreñimiento? (2020)",ops:["Sulfato ferroso","Cianocobalamina","Hierro dextrano","Epoetina alfa"],c:0},
+  {b:"Bloque 6: Farmacología de la sangre",t:"La eritropoyetina está indicada para el tratamiento de: (2016)",ops:["Anemia perniciosa","Neutropenia","Anemia por insuficiencia renal","Hemorragia por déficit de plaquetas"],c:2},
+  {b:"Bloque 6: Farmacología de la sangre",t:"¿Cuál está indicado en la profilaxis de la enfermedad tromboembólica en cirugía y enfermos encamados? (2017)",ops:["Acenocumarol","AAS","Heparina","Clopidogrel"],c:2},
+  {b:"Bloque 6: Farmacología de la sangre",t:"¿Qué mecanismo de acción presenta el acenocumarol? (2020)",ops:["Acelera la degradación de los factores activos de la coagulación","Inhibe la formación de los factores activos de la coagulación","Inhibe la síntesis endógena de vitamina K","Inhibe la glucoproteína GY12"],c:1},
+  {b:"Bloque 6: Farmacología de la sangre",t:"El ácido acetilsalicílico a dosis bajas previene la agregación plaquetaria mediante la inhibición de: (2020)",ops:["Tromboxano A2","Ácido Araquidónico","Prostaciclina (PGI2)","Fosfolipasa A2"],c:0},
+  {b:"Bloque 6: Farmacología de la sangre",t:"Clopidogrel. Su mecanismo de acción es: (2016)",ops:["Inhibición de la COX-1","Inhibición de la fosfodiesterasa plaquetaria","Inhibición de la unión del ADP a su receptor plaquetario y de la activación del complejo GPIIb/IIIa","Bloqueo del receptor GPIIb/IIIa de la superficie plaquetaria"],c:2},
+  {b:"Bloque 6: Farmacología de la sangre",t:"Ante un ACV de causa isquémica en las tres primeras horas debe ser tratado con: (2016)",ops:["rtPA","Aspirina","Acenocumarol","Heparina"],c:0},
+  {b:"Bloque 6: Farmacología de la sangre",t:"¿Cuál es contraindicación absoluta para el uso de fármacos fibrinolíticos? (2021/2018)",ops:["Endocarditis infecciosa","Punciones no compresibles","Uso de anticoagulantes orales","Enfermedad hepática avanzada"],c:1},
+  {b:"Bloque 7: Aparato respiratorio",t:"En la prevención del asma sensible al ácido acetilsalicílico, utilizaremos: (2018/2017)",ops:["Antagonistas de los cisleucotrienos","Agonistas beta-2 de acción larga","Glucocorticoides sistémicos","Anticolinérgicos inhalados"],c:0},
+  {b:"Bloque 7: Aparato respiratorio",t:"Señala cuál se emplea como mucolítico: (2016)",ops:["Codeína","N-acetilcisteína","Dextrometorfano","Fenilefrina"],c:1},
+  {b:"Bloque 8: Aparato digestivo",t:"¿Cuál de los siguientes inhibe la bomba de protones (IBP)? (2020/2018/2017/2016/2014)",ops:["Sucralfato","Misoprostol","Omeprazol","Ranitidina"],c:2},
+  {b:"Bloque 8: Aparato digestivo",t:"¿Cuál NO se comporta como antiemético? (2020)",ops:["Antagonistas de receptores dopaminérgicos D2","Agonistas de receptores colinérgicos M1","Antagonistas de los receptores histaminérgicos H1","Antagonistas del receptor serotoninérgico 5-HT3"],c:1},
+  {b:"Bloque 8: Aparato digestivo",t:"¿Cuáles se comportan como antieméticos? (2018)",ops:["Antagonistas de los receptores histaminérgicos H1","Antagonistas de receptores dopaminérgicos D2","Antagonistas del receptor 5-HT3","Todas las respuestas son correctas"],c:3},
+  {b:"Bloque 8: Aparato digestivo",t:"¿Cuáles pueden ser útiles en el tratamiento de la diarrea? (2017/2016)",ops:["Antagonistas opiáceos","Inhibidores de la encefalinasa intestinal","Agonistas muscarínicos","Todas son correctas"],c:1},
+  {b:"Bloque 9: Sistema endocrino",t:"¿Cuál NO se utiliza en el tratamiento del hipertiroidismo? (2020)",ops:["Yoduros","Levotiroxina","Tionamidas","131-I"],c:1,exp:"La levotiroxina se usa en el HIPOtiroidismo, no en el hipertiroidismo."},
+  {b:"Bloque 9: Sistema endocrino",t:"¿Cuáles se pueden utilizar en el tratamiento del hipertiroidismo? (2018)",ops:["Tiourilenos","Yoduros a dosis elevadas","I-131","Todas son correctas"],c:3},
+  {b:"Bloque 9: Sistema endocrino",t:"¿Cuáles se pueden utilizar en el tratamiento del hipotiroidismo? (2018/2017/2016)",ops:["Tiourilenos","Carbimazol","Levotiroxina","Todas son correctas"],c:2},
+  {b:"Bloque 9: Sistema endocrino",t:"¿Qué fármacos empleados en la osteoporosis son análogos del pirofosfato que se incorporan a la matriz ósea? (2021/2020/2018)",ops:["Denosumab","Teriparatida","Bifosfonatos","Ranelato de estroncio"],c:2},
+  {b:"Bloque 9: Sistema endocrino",t:"La insulina: (2018/2017)",ops:["Disminuye la formación de glucógeno en el hígado","Disminuye la captación de potasio al interior de la célula","Aumenta la captación de glucosa al interior de la célula","Aumenta la concentración de aminoácidos en sangre"],c:2},
+  {b:"Bloque 9: Sistema endocrino",t:"En un paciente obeso con diabetes tipo 2 cuyos niveles no se controlan con dieta, se administraría inicialmente: (2021/2020/2018/2017)",ops:["Insulina","Sitagliptina","Glibenclamida","Metformina"],c:3},
+  {b:"Bloque 9: Sistema endocrino",t:"Todas las afirmaciones respecto a los glucocorticoides son correctas EXCEPTO: (2021/2020/2018/2017/2016)",ops:["Puede producir úlceras pépticas","Se emplean en el tratamiento de la enfermedad de Addison","Ejercen sus efectos al unirse a receptores situados en la membrana celular","Inhiben la síntesis de prostaglandinas"],c:2,exp:"Los glucocorticoides se unen a receptores en el NÚCLEO, no en la membrana celular."},
+  {b:"Bloque 9: Sistema endocrino",t:"¿Cuál es un inhibidor de la Fosfodiesterasa V (PDE V)? (2020/2018/2017/2014)",ops:["Finasterida","Papaverina","Ciproterona","Sildenafilo"],c:3},
+  {b:"Bloque 10: Procesos infecciosos",t:"El mecanismo de acción de las penicilinas es la inhibición de: (2016)",ops:["La síntesis del peptidoglicano, componente de la pared celular bacteriana","La DNA-girasa, una topoisomerasa bacteriana tipo II","La síntesis de proteínas a nivel de la subunidad 30S de los ribosomas","La dihidrofolato reductasa y la síntesis del ácido fólico bacteriano"],c:0},
+  {b:"Bloque 10: Procesos infecciosos",t:"De las siguientes reacciones adversas, ¿cuáles son frecuentes con los aminoglucósidos? (2018)",ops:["Nefropatía y ototoxicidad","Nefropatía y neuropatía","Toxicidad hematológica y neuropatía","Neuropatía y ototoxicidad"],c:0},
+  {b:"Bloque 10: Procesos infecciosos",t:"Con el uso de las quinolonas puede aparecer como posible reacción adversa: (2021/2018)",ops:["Tendinitis","Artropatías","Lesiones oculares","Todas son incorrectas"],c:0},
+  {b:"Bloque 10: Procesos infecciosos",t:"En el tratamiento de una cistitis no complicada de primera aparición, utilizaremos de primera elección: (2021/2018/2017)",ops:["Nitrofurantoína","Amoxicilina","Ciprofloxacino","Fosfomicina"],c:3},
+  {b:"Bloque 10: Procesos infecciosos",t:"La pauta terapéutica habitual de una tuberculosis sin resistencias incluye: (2020/2018/2014/2012)",ops:["Etambutol + capreomicina","Isoniacida + Rifampicina + Doxiciclina","Isoniacida + Rifampicina + Pirazinamida","Ninguna es correcta"],c:2},
+  {b:"Bloque 10: Procesos infecciosos",t:"¿Cuál de los fármacos antituberculosos produce neurotoxicidad por depleción de piridoxina (vitamina B6)? (2018/2017/2014/2012)",ops:["Rifampicina","Isoniazida","Etambutol","Pirazinamida"],c:1},
+  {b:"Bloque 10: Procesos infecciosos",t:"¿Cuál NO es un mecanismo de acción de los fármacos antivirales? (2020)",ops:["Inhibición de la enzima integrasa vírica","Inhibición de la enzima transcriptasa inversa","Aumento de la enzima proteasa","Inhibición de la enzima ADN polimerasa"],c:2},
+  {b:"Bloque 10: Procesos infecciosos",t:"¿Cuál de los siguientes antivirales es un inhibidor de la ADN polimerasa viral? (2017/2012/2014)",ops:["Aciclovir","Azidotimidina","Nevirapina","Indinavir"],c:0},
+  {b:"Bloque 10: Procesos infecciosos",t:"¿Cuál es cierta sobre el tratamiento de la infección por VIH? (2012/2014/2018)",ops:["Hay que reducir al máximo la concentración de virus en plasma durante el mayor tiempo posible","Es necesario combinar al menos tres fármacos antirretrovirales","Hay que iniciar el tratamiento antes de que se haga evidente la inmunodeficiencia","Todas son ciertas"],c:3},
+  {b:"Bloque 10: Procesos infecciosos",t:"¿Cuáles son posibles mecanismos de acción de los fármacos antifúngicos? (2018)",ops:["Interferencia en la síntesis de ergosterol","Interferencia en la síntesis de glucanos","Alteración en la síntesis de ácidos nucleicos","Todas son correctas"],c:3},
+  {b:"Bloque 10: Procesos infecciosos",t:"¿Cuáles son fármacos antifúngicos que interfieren preferentemente en la síntesis del ergosterol? (2020/2016)",ops:["Anfotericina B","Equinocandinas","Azoles","Flucitosina"],c:2},
+  {b:"Bloque 10: Procesos infecciosos",t:"¿Cuál NO es un antipalúdico? (2020)",ops:["Artemisina","Atovacuona","Ketoconazol","Doxiciclina"],c:2,exp:"El ketoconazol es un azol antifúngico, no un antipalúdico."},
+  {b:"Bloque 11: Neoplasia e inmunidad",t:"¿Qué tipo de antitumorales producen enlaces cruzados entre las cadenas de ADN? (2018/2017)",ops:["Taxanos","Agentes alquilantes","Antimetabolitos","Ninguna es correcta"],c:1},
+  {b:"Bloque 11: Neoplasia e inmunidad",t:"¿Cuál es un anticuerpo monoclonal frente al receptor tipo 2 del factor de crecimiento epidérmico (EGF-2)? (2021/2014)",ops:["Trastuzumab","Imatinib","Bevacizumab","Todas son ciertas"],c:0},
+  {b:"Bloque 11: Neoplasia e inmunidad",t:"¿Cuál es un anticuerpo monoclonal anti-VEGF? (2018)",ops:["Trastuzumab","Imatinib","Bevacizumab","Todas son correctas"],c:2},
+  {b:"Bloque 11: Neoplasia e inmunidad",t:"¿Cuáles son fármacos inmunosupresores inhibidores de la síntesis o acción de la IL-2? (2021/2018)",ops:["Inhibidores de la calcineurina","Inhibidores de m-TOR","Sirolimus","Todas las anteriores son correctas"],c:3},
+  {b:"Bloque 11: Neoplasia e inmunidad",t:"¿Cuál de los fármacos inmunosupresores es un inhibidor de calcineurina? (2021/2020/2018/2014)",ops:["Sirólimus","Ciclosporina","Azatioprina","Todas las anteriores son correctas"],c:1},
+];
+
+let modo='menu', preguntas=[], idx=0, respondidas={}, bloqueActual='Todos';
+
+function getBloques(){return['Todos',...new Set(PREGUNTAS.map(p=>p.b))];}
+function shuffle(a){let arr=[...a];for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
+
+function getErrStore(){try{return JSON.parse(localStorage.getItem('errores_farma')||'[]');}catch{return[];}}
+function saveErr(origIdx){try{let e=getErrStore();if(!e.includes(origIdx)){e.push(origIdx);localStorage.setItem('errores_farma',JSON.stringify(e));}}catch{}}
+
+function iniciar(tipo){
+  respondidas={};
+  if(tipo==='bloque'){const f=bloqueActual==='Todos'?PREGUNTAS:PREGUNTAS.filter(p=>p.b===bloqueActual);preguntas=shuffle(f);}
+  else if(tipo==='todo'){preguntas=shuffle(PREGUNTAS);}
+  else if(tipo==='errores'){const e=getErrStore();preguntas=shuffle(PREGUNTAS.filter((_,i)=>e.includes(i)));if(!preguntas.length){alert('No tienes preguntas falladas guardadas aún.');return;}}
+  idx=0;modo='examen';render();
+}
+
+function responder(i){
+  if(respondidas[idx]!==undefined)return;
+  respondidas[idx]=i;
+  const p=preguntas[idx];
+  if(i!==p.c){const orig=PREGUNTAS.indexOf(p);if(orig>=0)saveErr(orig);}
+  render();
+}
+
+function getStats(){
+  const total=Object.keys(respondidas).length;
+  const correctas=Object.entries(respondidas).filter(([i,r])=>preguntas[i]&&r===preguntas[i].c).length;
+  return{total,correctas,incorrectas:total-correctas};
+}
+
+function render(){
+  const app=document.getElementById('app');
+  if(modo==='menu')renderMenu(app);
+  else if(modo==='resultado')renderResultado(app);
+  else renderExamen(app);
+}
+
+function renderMenu(app){
+  const bloques=getBloques();
+  app.innerHTML=`
+  <div class="menu">
+    <div class="menu-header">
+      <div class="menu-eyebrow">Enfermería · Grado</div>
+      <div class="menu-title">Simulador de<br>Farmacología</div>
+      <div class="menu-sub">${PREGUNTAS.length} preguntas de examen · ${getBloques().length-1} bloques temáticos</div>
+    </div>
+    <div class="bloque-select-label">Selecciona bloque temático</div>
+    <select class="bloque-select" id="sel">
+      ${bloques.map(b=>`<option value="${b}">${b}</option>`).join('')}
+    </select>
+    <div class="menu-cards">
+      <div class="menu-card" onclick="bloqueActual=document.getElementById('sel').value;iniciar('bloque')">
+        <div class="menu-card-icon purple">▶</div>
+        <div class="menu-card-body"><h3>Simular examen</h3><p>Preguntas del bloque seleccionado en orden aleatorio</p></div>
+      </div>
+      <div class="menu-card" onclick="iniciar('todo')">
+        <div class="menu-card-icon violet">🎲</div>
+        <div class="menu-card-body"><h3>Examen completo</h3><p>Todas las preguntas mezcladas (${PREGUNTAS.length} preguntas)</p></div>
+      </div>
+      <div class="menu-card" onclick="iniciar('errores')">
+        <div class="menu-card-icon red">🔁</div>
+        <div class="menu-card-body"><h3>Repasar errores</h3><p>Solo las preguntas que hayas fallado anteriormente</p></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderExamen(app){
+  const p=preguntas[idx];
+  const resp=respondidas[idx];
+  const pct=Math.round((idx/preguntas.length)*100);
+  const {correctas,incorrectas}=getStats();
+  const isLast=idx===preguntas.length-1;
+
+  const ops=p.ops.map((op,i)=>{
+    let cls='opcion';
+    if(resp!==undefined){cls+=' disabled';if(i===p.c)cls+=' correcta';else if(i===resp)cls+=' incorrecta';}
+    return`<button class="${cls}" onclick="responder(${i})"><span class="opcion-letra">${String.fromCharCode(65+i)})</span><span>${op}</span></button>`;
+  }).join('');
+
+  let feedback='';
+  if(resp!==undefined){
+    if(resp===p.c)feedback=`<div class="feedback feedback-ok">✓ ¡Correcto!</div>`;
+    else feedback=`<div class="feedback feedback-err">✗ Incorrecto. La respuesta correcta es: <strong>${String.fromCharCode(65+p.c)}) ${p.ops[p.c]}</strong></div>`;
+  }
+  let exp=resp!==undefined&&p.exp?`<div class="explicacion">💡 ${p.exp}</div>`:'';
+
+  app.innerHTML=`
+  <div class="exam">
+    <div class="exam-header">
+      <div class="exam-badges">
+        <span class="badge badge-ok">${correctas} ✓</span>
+        <span class="badge badge-err">${incorrectas} ✗</span>
+      </div>
+      <span class="badge badge-idx">${idx+1} / ${preguntas.length}</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+    <div class="bloque-tag">${p.b}</div>
+    <div class="pregunta">${p.t}</div>
+    <div class="opciones">${ops}</div>
+    ${feedback}${exp}
+    <div class="nav">
+      <button class="btn" onclick="modo='menu';render()">← Menú</button>
+      ${resp!==undefined?('<button class="btn btn-primary" onclick="'+(isLast?"modo='resultado';render()":'idx++;render()')+'">'+(isLast?'Ver resultado →':'Siguiente →')+'</button>'):'<span></span>'}
+    </div>
+  </div>`;
+}
+
+function renderResultado(app){
+  const {total,correctas,incorrectas}=getStats();
+  const pct=Math.round((correctas/total)*100);
+  const emoji=pct>=70?'🎉':pct>=50?'😊':'📚';
+  app.innerHTML=`
+  <div class="resultado">
+    <div class="resultado-emoji">${emoji}</div>
+    <div class="resultado-pct">${pct}%</div>
+    <div class="resultado-label">${correctas} correctas de ${total} preguntas respondidas</div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-num">${total}</div><div class="stat-label">Respondidas</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--success)">${correctas}</div><div class="stat-label">Correctas</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--danger)">${incorrectas}</div><div class="stat-label">Incorrectas</div></div>
+    </div>
+    <div class="resultado-btns">
+      <button class="btn btn-primary" onclick="iniciar('bloque')">Repetir</button>
+      <button class="btn" onclick="iniciar('errores')">🔁 Repasar errores</button>
+      <button class="btn" onclick="modo='menu';render()">Menú</button>
+    </div>
+  </div>`;
+}
+
+render();
+</script>
+</body>
+</html>
